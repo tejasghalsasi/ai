@@ -382,6 +382,29 @@ describe('result.embedding', () => {
     ]);
   });
 
+  it.each([2, Infinity, null])(
+    'skips the provider for an empty batch with count limit %s',
+    async maxEmbeddingsPerCall => {
+      let calls = 0;
+      const model = new MockEmbeddingModelV4({
+        maxEmbeddingsPerCall,
+        doEmbed: async ({ values }) => {
+          calls++;
+          if (values.length === 0) throw new Error('mock rejects empty input');
+          return {
+            embeddings: values.map(value => [value.length]),
+            usage: { tokens: values.length },
+            warnings: [],
+          };
+        },
+      });
+      const result = await embedMany({ model, values: [], maxRetries: 0 });
+      expect(result.embeddings).toEqual([]);
+      expect(result.usage.tokens).toBe(0);
+      expect(calls).toBe(0);
+    },
+  );
+
   it('should send a value larger than the input byte budget by itself', async () => {
     const model = new MockEmbeddingModelV4({
       maxEmbeddingsPerCall: null,
